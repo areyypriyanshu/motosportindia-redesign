@@ -1,27 +1,67 @@
-# MOTOSPORTINDIA - Frontend Redesign Demo
+# MOTOSPORTINDIA — Frontend Redesign (React)
 
-Frontend-only redesign concept for MOTOSPORTINDIA, a car workshop in Wadghar, Panvel.
+React frontend demo for MOTOSPORTINDIA, a car workshop in Wadghar, Panvel.
 Built to show the owner the capability before the full MERN build.
 
-## What is in the demo
+## Stack
 
-- Hero, services (auto repair, new tyres, modification, accessories)
-- Second-hand parts catalogue with client-side search and category / car-model filters
-- Per-part WhatsApp enquiry buttons, pre-filled with the part name
-- Modified cars gallery, trust section, contact with tap-to-call and directions
-- Sticky mobile Call / WhatsApp / Parts bar
+Vite + React, plain CSS, hash-based routing (works on GitHub Pages with no
+server rewrites). Deployed by GitHub Actions (`.github/workflows/deploy.yml`)
+on every push to `main`.
 
-Part listings, prices and gallery photos are sample/demo placeholders.
-No database or admin panel yet; that is the next phase (MongoDB + Express API,
-admin login for adding parts and marking them sold).
+## Pages
+
+- `#/` Home
+- `#/services` Services (autoshop): repair, oil change, check-engine, tyres, modification, accessories
+- `#/spare-parts` Spare Parts catalogue with search, category and car-model filters
+- `#/second-hand-cars` Second-hand Cars with search, fuel and body filters
+- `#/contact` Contact
+- `#/owner` Owner view (demo tracking, see below)
+
+## Owner's rules, as implemented
+
+- **No prices shown** for spare parts or second-hand cars. Listings say
+  "Price on enquiry".
+- **WhatsApp on every listing.** Each part/car button opens
+  `https://wa.me/919820289008` with a pre-filled message naming that exact
+  item and asking about availability and price.
+- **Dark/light theme toggle**, remembered in `localStorage`.
+
+## Tracking concept (demo vs real)
+
+The owner wants to know who clicked what and to be notified when users view
+parts. This frontend demo logs listing views and WhatsApp clicks (time, item,
+action) into the browser's `localStorage` and shows them on the `#/owner`
+page. That only demonstrates the concept on one device.
+
+A frontend alone cannot identify anonymous visitors or notify the owner.
+The real version needs a backend:
+
+1. The site sends each view/click to an API, e.g. `POST /api/track`
+   (item id, action, timestamp, session id).
+2. The owner gets a dashboard of views/enquiries and a notification
+   (WhatsApp or email) for new interest.
+3. Identity comes when the visitor sends the WhatsApp message, or leaves a
+   name/phone in an enquiry form.
+
+That backend (Node/Express + MongoDB, admin login for adding parts and
+marking them sold) is the next phase.
+
+## Sample data
+
+Part and car listings are samples, clearly marked. Gallery photos are
+placeholders for the workshop's own photos. No ratings, certifications or
+years-in-business claims are made.
+
+## Run locally
+
+```bash
+npm install
+npm run dev
+```
 
 ## Design
 
 Near-black motorsport system adapted from the BMW M DESIGN.md on
 [getdesign.md](https://getdesign.md/), re-skinned with the workshop's own
-orange-red accent. No BMW branding. Built following impeccable and
-taste-skill frontend principles: plain copy, real photography, mobile-first.
-
-## Run it
-
-Open `index.html` in any browser. Single self-contained file, no build step.
+orange-red accent. No BMW branding. Mobile-first, sticky Call/WhatsApp bar.
