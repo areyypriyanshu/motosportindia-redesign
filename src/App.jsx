@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import JobOrder from './JobOrder.jsx'
 import { SERVICES, PARTS, CARS, GALLERY, PHONE_DISPLAY, PHONE_TEL, waLink } from './data.js'
 
 const PAGES = [
@@ -7,6 +8,7 @@ const PAGES = [
   { route: 'spare-parts', label: 'Spare Parts' },
   { route: 'second-hand-cars', label: 'Second-hand Cars' },
   { route: 'contact', label: 'Contact' },
+  { route: 'job-order', label: 'Job Order' },
 ]
 
 function useHashRoute() {
@@ -370,6 +372,7 @@ export default function App() {
         : route === 'spare-parts' ? <SpareParts />
         : route === 'second-hand-cars' ? <Cars />
         : route === 'contact' ? <Contact />
+        : route === 'job-order' ? <JobOrder />
         : route === 'owner' ? <OwnerDemo />
         : <Home />}
       <footer className="footer">

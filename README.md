@@ -6,8 +6,8 @@ Built to show the owner the capability before the full MERN build.
 ## Stack
 
 Vite + React, plain CSS, hash-based routing (works on GitHub Pages with no
-server rewrites). Deployed by GitHub Actions (`.github/workflows/deploy.yml`)
-on every push to `main`.
+server rewrites). Deployed to GitHub Pages from the `gh-pages` branch (built `dist/` pushed
+there; the current GitHub token cannot add Actions workflows).
 
 ## Pages
 
@@ -16,6 +16,7 @@ on every push to `main`.
 - `#/spare-parts` Spare Parts catalogue with search, category and car-model filters
 - `#/second-hand-cars` Second-hand Cars with search, fuel and body filters
 - `#/contact` Contact
+- `#/job-order` Job Order (internal demo, see below)
 - `#/owner` Owner view (demo tracking, see below)
 
 ## Owner's rules, as implemented
@@ -46,6 +47,35 @@ The real version needs a backend:
 
 That backend (Node/Express + MongoDB, admin login for adding parts and
 marking them sold) is the next phase.
+
+## Job Order (internal demo)
+
+`#/job-order` is the workshop's internal estimate tool. The owner/worker
+fills customer name and mobile, vehicle, complaints, vehicle condition at
+intake (panel-by-panel OK/Dent/Scratch/Damage with notes, fuel level, items
+left in car, dashboard warning lights, to prevent pre-existing damage
+disputes; included in the PDF) and line items
+(Part/Labour/Service, qty, rate; discount and GST % optional), then:
+
+1. **Send to customer on WhatsApp** validates the form, generates an A4 PDF
+   job order/estimate in the browser (jsPDF, lazy-loaded;
+   `JobOrder-<number>.pdf` with items, totals, terms and signature lines),
+   downloads it, and opens WhatsApp to the customer's number with a
+   pre-filled approval message naming the customer, vehicle, job order
+   number and estimated total, asking them to reply APPROVED.
+2. **Download PDF only** and **Copy approval message** are separate buttons.
+3. Drafts and sent job orders are saved in `localStorage` with status
+   (Draft / Sent for approval / Approved / Rejected, marked manually in the
+   demo) and can be reopened.
+
+Honest demo limit: a `wa.me` link cannot attach a file, so the worker
+attaches the downloaded PDF in the WhatsApp chat that opens. Automatic PDF
+sending, real approval capture and records need the backend phase: worker
+login (this page must not be public in production), job orders in MongoDB,
+WhatsApp Business API to send the PDF and receive approval via webhook,
+and/or a customer approval-link page. Customer details in this demo stay
+on the device; nothing is uploaded. Pure logic (totals, mobile validation,
+approval message) is unit-tested: `npm test`.
 
 ## Sample data
 
