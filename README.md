@@ -90,6 +90,20 @@ npm install
 npm run dev
 ```
 
+## WhatsApp automation plan (OpenWA)
+
+Automatic job-order PDF sending, APPROVED-reply capture and owner
+notifications are planned on [OpenWA](https://github.com/rmyndharis/OpenWA),
+a free self-hosted WhatsApp API gateway, trial-run locally on 16 Dec 2026
+(installed, built, health/auth verified, no number connected). Full plan,
+architecture, backend endpoint design, engine tradeoff and pilot steps:
+[docs/OPENWA-PLAN.md](docs/OPENWA-PLAN.md).
+
+Headline rules: dedicated secondary number only, never the workshop's
+primary business number (unofficial-client ban risk); warm-up and send
+pacing; manual `wa.me` flow stays as fallback; official WhatsApp Cloud API
+is the production path once the workshop depends on it daily.
+
 ## Design
 
 Near-black motorsport system adapted from the BMW M DESIGN.md on
