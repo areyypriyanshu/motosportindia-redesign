@@ -46,7 +46,7 @@ function loadSaved() {
   try { return JSON.parse(localStorage.getItem(STORE) || '[]') } catch (e) { return [] }
 }
 
-async function downloadPdf(jo, totals) {
+async function buildPdf(jo, totals) {
   const { jsPDF } = await import('jspdf')
   const doc = new jsPDF({ unit: 'mm', format: 'a4' })
   const W = 210, L = 15, R = W - 15
@@ -119,6 +119,11 @@ async function downloadPdf(jo, totals) {
   y += 4
   doc.line(L, y, L + 55, y); doc.line(R - 55, y, R, y)
   if (jo.preparedBy) { y += 6; doc.setFontSize(9); doc.text(`Prepared by: ${jo.preparedBy}`, R, y, { align: 'right' }) }
+  return doc
+}
+
+async function downloadPdf(jo, totals) {
+  const doc = await buildPdf(jo, totals)
   doc.save(`JobOrder-${jo.number}.pdf`)
 }
 
@@ -127,6 +132,19 @@ export default function JobOrder() {
   const [saved, setSaved] = useState(loadSaved)
   const [errors, setErrors] = useState([])
   const [notice, setNotice] = useState('')
+  // OpenWA test integration (local only). shortcut: API key typed here and kept
+  // in this browser's localStorage; production must move this call to the
+  // Express backend so the key never reaches a browser.
+  const [wa, setWa] = useState(() => {
+    try { return { baseUrl: 'http://localhost:2785', sessionId: '', apiKey: '', ...JSON.parse(localStorage.getItem('msi-openwa-test') || '{}') } }
+    catch (e) { return { baseUrl: 'http://localhost:2785', sessionId: '', apiKey: '' } }
+  })
+  const [waBusy, setWaBusy] = useState(false)
+  const setWaField = (k, v) => setWa((w) => {
+    const next = { ...w, [k]: v }
+    try { localStorage.setItem('msi-openwa-test', JSON.stringify(next)) } catch (e) { /* ignore */ }
+    return next
+  })
   const totals = useMemo(() => calcTotals(jo.items, jo.discount, jo.gstPct), [jo])
   const set = (k, v) => setJo((j) => ({ ...j, [k]: v }))
   const setItem = (idx, k, v) => setJo((j) => ({ ...j, items: j.items.map((it, i) => (i === idx ? { ...it, [k]: v } : it)) }))
@@ -151,6 +169,42 @@ export default function JobOrder() {
     const msg = approvalMessage(jo, totals.grandTotal)
     window.open(`https://wa.me/91${normaliseMobile(jo.mobile)}?text=${encodeURIComponent(msg)}`, '_blank', 'noreferrer')
     setNotice('PDF downloaded and WhatsApp opened. Attach the PDF in that chat and press send.')
+  }
+  const sendViaOpenWa = async () => {
+    if (!check()) return
+    if (!wa.sessionId.trim() || !wa.apiKey.trim()) {
+      setNotice('Fill the OpenWA session ID and API key in the test panel below first.')
+      return
+    }
+    setWaBusy(true)
+    try {
+      const doc = await buildPdf(jo, totals)
+      const base64 = doc.output('datauristring').split(',')[1]
+      const res = await fetch(`${wa.baseUrl.replace(/\/$/, '')}/api/sessions/${encodeURIComponent(wa.sessionId.trim())}/messages/send-document`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-API-Key': wa.apiKey.trim(),
+          'Idempotency-Key': (crypto.randomUUID ? crypto.randomUUID() : String(Date.now())),
+        },
+        body: JSON.stringify({
+          chatId: `91${normaliseMobile(jo.mobile)}@c.us`,
+          base64,
+          mimetype: 'application/pdf',
+          filename: `JobOrder-${jo.number}.pdf`,
+          caption: approvalMessage(jo, totals.grandTotal).slice(0, 1024),
+        }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) throw new Error(data.message || data.error || `OpenWA returned ${res.status}`)
+      const sent = { ...jo, status: 'Sent for approval' }
+      setJo(sent); persist(sent)
+      setNotice(`PDF sent via OpenWA to ${normaliseMobile(jo.mobile)}. Message ID: ${data.messageId || 'accepted'}. Ask the customer to reply APPROVED.`)
+    } catch (e) {
+      setNotice(`OpenWA send failed: ${e.message}. Check Docker is running, session is Connected, and you are on the local site (http://localhost:5173), not the public https demo.`)
+    } finally {
+      setWaBusy(false)
+    }
   }
   const copyMessage = async () => {
     if (!check()) return
@@ -291,7 +345,22 @@ export default function JobOrder() {
         <button type="button" className="btn btn-ghost" onClick={saveDraft}>Save draft</button>
         <button type="button" className="btn btn-ghost" onClick={() => { setJo({ ...sampleOrder(), customerName: '', mobile: '', complaints: '', condition: { panels: {}, notes: '', fuel: '1/2', accessories: {}, accessoriesOther: '', warningLights: 'None' }, items: [{ type: 'Part', description: '', qty: 1, rate: '' }] }); setErrors([]); setNotice('') }}>New blank job order</button>
       </div>
-      <p className="muted jo-limit">Demo limit, plainly: a WhatsApp link cannot attach a file by itself, so the PDF downloads first and you attach it in the chat that opens. Automatic PDF sending and approval tracking need the WhatsApp Business API in the backend phase. Customer details stay on this device in the demo, nothing is uploaded.</p>
+      <h2 className="jo-h">Send PDF automatically via OpenWA (test)</h2>
+      <p className="muted">Local test only: run this site on your own computer (<code>npm run dev</code>) with OpenWA running in Docker. The public https demo cannot call your localhost OpenWA. The API key stays in this browser only, never share it. Production version moves this to the backend with a dedicated spare number.</p>
+      <div className="jo-grid">
+        <label className="jo-field"><span>OpenWA address</span>
+          <input value={wa.baseUrl} onChange={(e) => setWaField('baseUrl', e.target.value)} /></label>
+        <label className="jo-field"><span>Session ID (from OpenWA dashboard)</span>
+          <input value={wa.sessionId} onChange={(e) => setWaField('sessionId', e.target.value)} placeholder="ca441e31-..." /></label>
+        <label className="jo-field"><span>OpenWA API key</span>
+          <input type="password" value={wa.apiKey} onChange={(e) => setWaField('apiKey', e.target.value)} autoComplete="off" /></label>
+      </div>
+      <div className="jo-actions">
+        <button type="button" className="btn btn-wa jo-send" onClick={sendViaOpenWa} disabled={waBusy}>
+          {waBusy ? 'Sending PDF...' : 'Send PDF to customer via OpenWA'}
+        </button>
+      </div>
+      <p className="muted jo-limit">Manual fallback: the WhatsApp button above downloads the PDF and opens a chat where you attach it yourself. Automatic approval tracking (customer replies APPROVED) needs the backend webhook phase.</p>
 
       <h2 className="jo-h">Saved job orders (this device)</h2>
       {saved.length === 0 ? <p className="muted">None saved yet. Save a draft or send one and it will appear here.</p> : (
