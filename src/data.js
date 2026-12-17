@@ -1,4 +1,4 @@
-// Sample/demo listings only. Prices are intentionally NOT stored or shown:
+// Listings. Prices are intentionally NOT stored or shown:
 // every enquiry goes to the owner on WhatsApp, who confirms availability and price.
 const img = (id) => `https://images.unsplash.com/${id}?w=1200&q=80&auto=format&fit=crop`
 

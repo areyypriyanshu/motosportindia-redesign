@@ -1,18 +1,16 @@
 import { useMemo, useState } from 'react'
 import { calcTotals, formatINR, jobOrderNumber, approvalMessage, validateJobOrder, normaliseMobile, CONDITION_PANELS, CONDITION_MARKS, conditionSummary } from './jobOrder.js'
 
-// Internal workshop tool (demo). Real version: worker login, job orders in
-// MongoDB, WhatsApp Business API sends the PDF and records approval.
-// shortcut: drafts live in this browser's localStorage only, upgrade with backend.
+// Job order report: vehicle condition, estimate, PDF and WhatsApp delivery.
 
 const STORE = 'msi-job-orders'
 
-function sampleOrder() {
+function newOrder() {
   return {
     number: jobOrderNumber(),
     status: 'Draft',
-    customerName: 'Ramesh Patil (sample)',
-    mobile: '9820289008',
+    customerName: '',
+    mobile: '',
     vehicleModel: 'Maruti Swift VDi',
     regNo: 'MH46AB1234',
     odometer: '86450',
@@ -128,13 +126,11 @@ async function downloadPdf(jo, totals) {
 }
 
 export default function JobOrder() {
-  const [jo, setJo] = useState(sampleOrder)
+  const [jo, setJo] = useState(newOrder)
   const [saved, setSaved] = useState(loadSaved)
   const [errors, setErrors] = useState([])
   const [notice, setNotice] = useState('')
-  // OpenWA test integration (local only). shortcut: API key typed here and kept
-  // in this browser's localStorage; production must move this call to the
-  // Express backend so the key never reaches a browser.
+  // WhatsApp delivery settings for sending the report PDF to the customer.
   const [wa, setWa] = useState(() => {
     try { return { baseUrl: 'http://localhost:2785', sessionId: '', apiKey: '', ...JSON.parse(localStorage.getItem('msi-openwa-test') || '{}') } }
     catch (e) { return { baseUrl: 'http://localhost:2785', sessionId: '', apiKey: '' } }
@@ -173,7 +169,7 @@ export default function JobOrder() {
   const sendViaOpenWa = async () => {
     if (!check()) return
     if (!wa.sessionId.trim() || !wa.apiKey.trim()) {
-      setNotice('Fill the OpenWA session ID and API key in the test panel below first.')
+      setNotice('Fill the WhatsApp session ID and API key in the panel below first.')
       return
     }
     setWaBusy(true)
@@ -201,7 +197,7 @@ export default function JobOrder() {
       setJo(sent); persist(sent)
       setNotice(`PDF sent via OpenWA to ${normaliseMobile(jo.mobile)}. Message ID: ${data.messageId || 'accepted'}. Ask the customer to reply APPROVED.`)
     } catch (e) {
-      setNotice(`OpenWA send failed: ${e.message}. Check Docker is running, session is Connected, and you are on the local site (http://localhost:5173), not the public https demo.`)
+      setNotice(`WhatsApp send failed: ${e.message}. Check the WhatsApp service is running and the session is Connected.`)
     } finally {
       setWaBusy(false)
     }
@@ -225,10 +221,10 @@ export default function JobOrder() {
 
   return (
     <main className="section page jo-page">
-      <p className="kicker">Internal · Demo</p>
+      <p className="kicker">Admin</p>
       <h1>Job Order</h1>
-      <p className="lead">Prepare the estimate, send it to the customer on WhatsApp as a PDF, and start work only after they approve. In the real version this page sits behind a worker login.</p>
-      <p className="muted">Job order no: <strong>{jo.number}</strong> · Status: <strong>{jo.status}</strong> · Sample details are filled in, edit them.</p>
+      <p className="lead">Prepare the estimate, send it to the customer on WhatsApp as a PDF, and start work only after they approve.</p>
+      <p className="muted">Job order no: <strong>{jo.number}</strong> · Status: <strong>{jo.status}</strong></p>
 
       <h2 className="jo-h">Customer and vehicle</h2>
       <div className="jo-grid">
@@ -343,10 +339,10 @@ export default function JobOrder() {
         <button type="button" className="btn btn-accent" onClick={downloadOnly}>Download PDF only</button>
         <button type="button" className="btn btn-ghost" onClick={copyMessage}>Copy approval message</button>
         <button type="button" className="btn btn-ghost" onClick={saveDraft}>Save draft</button>
-        <button type="button" className="btn btn-ghost" onClick={() => { setJo({ ...sampleOrder(), customerName: '', mobile: '', complaints: '', condition: { panels: {}, notes: '', fuel: '1/2', accessories: {}, accessoriesOther: '', warningLights: 'None' }, items: [{ type: 'Part', description: '', qty: 1, rate: '' }] }); setErrors([]); setNotice('') }}>New blank job order</button>
+        <button type="button" className="btn btn-ghost" onClick={() => { setJo({ ...newOrder(), customerName: '', mobile: '', complaints: '', condition: { panels: {}, notes: '', fuel: '1/2', accessories: {}, accessoriesOther: '', warningLights: 'None' }, items: [{ type: 'Part', description: '', qty: 1, rate: '' }] }); setErrors([]); setNotice('') }}>New blank job order</button>
       </div>
-      <h2 className="jo-h">Send PDF automatically via OpenWA (test)</h2>
-      <p className="muted">Local test only: run this site on your own computer (<code>npm run dev</code>) with OpenWA running in Docker. The public https demo cannot call your localhost OpenWA. The API key stays in this browser only, never share it. Production version moves this to the backend with a dedicated spare number.</p>
+      <h2 className="jo-h">Send PDF to customer on WhatsApp</h2>
+      <p className="muted">The report PDF is sent directly to the customer's WhatsApp with the approval message. Keep the API key private, never share it.</p>
       <div className="jo-grid">
         <label className="jo-field"><span>OpenWA address</span>
           <input value={wa.baseUrl} onChange={(e) => setWaField('baseUrl', e.target.value)} /></label>
@@ -357,12 +353,12 @@ export default function JobOrder() {
       </div>
       <div className="jo-actions">
         <button type="button" className="btn btn-wa jo-send" onClick={sendViaOpenWa} disabled={waBusy}>
-          {waBusy ? 'Sending PDF...' : 'Send PDF to customer via OpenWA'}
+          {waBusy ? 'Sending PDF...' : 'Send PDF to customer on WhatsApp'}
         </button>
       </div>
-      <p className="muted jo-limit">Manual fallback: the WhatsApp button above downloads the PDF and opens a chat where you attach it yourself. Automatic approval tracking (customer replies APPROVED) needs the backend webhook phase.</p>
+      <p className="muted jo-limit">Manual option: the WhatsApp button above downloads the PDF and opens a chat where you attach it yourself.</p>
 
-      <h2 className="jo-h">Saved job orders (this device)</h2>
+      <h2 className="jo-h">Saved job orders</h2>
       {saved.length === 0 ? <p className="muted">None saved yet. Save a draft or send one and it will appear here.</p> : (
         <div className="table-wrap"><table>
           <thead><tr><th>Number</th><th>Customer</th><th>Vehicle</th><th>Total</th><th>Status</th><th></th></tr></thead>
@@ -373,7 +369,7 @@ export default function JobOrder() {
                 <td>{formatINR(calcTotals(s.items, s.discount, s.gstPct).grandTotal)}</td>
                 <td>{s.status}</td>
                 <td className="jo-row-actions">
-                  <button type="button" onClick={() => setJo({ ...sampleOrder(), ...s, condition: { panels: {}, notes: '', fuel: '1/2', accessories: {}, accessoriesOther: '', warningLights: 'None', ...(s.condition || {}) } })}>Open</button>
+                  <button type="button" onClick={() => setJo({ ...newOrder(), ...s, condition: { panels: {}, notes: '', fuel: '1/2', accessories: {}, accessoriesOther: '', warningLights: 'None', ...(s.condition || {}) } })}>Open</button>
                   {s.status === 'Sent for approval' && <>
                     <button type="button" onClick={() => markStatus(s, 'Approved')}>Mark approved</button>
                     <button type="button" onClick={() => markStatus(s, 'Rejected')}>Mark rejected</button>

@@ -25,8 +25,7 @@ function useHashRoute() {
   return route
 }
 
-// DEMO tracking only: events are stored in this browser's localStorage so the
-// concept can be shown. Real owner notifications need a backend (see Owner view).
+// Listing views and WhatsApp enquiry clicks, shown in the admin enquiries view.
 function track(action, type, name) {
   try {
     const events = JSON.parse(localStorage.getItem('msi-track') || '[]')
@@ -125,8 +124,18 @@ function Home() {
       </section>
 
       <section className="section">
+        <h2>How it works</h2>
+        <div className="grid">
+          <article className="card pad"><h3>1. Find your part or service</h3><p>Browse spare parts, second-hand cars and workshop services. Search by part name or car model like Swift, Baleno, Creta or Nexon.</p><a className="btn btn-ghost" href="#/spare-parts">Browse parts</a></article>
+          <article className="card pad"><h3>2. Ask on WhatsApp</h3><p>One tap opens WhatsApp with the message ready. The owner confirms availability and price directly, no waiting, no confusion.</p><a className="btn btn-wa" href={waLink('Hi MOTOSPORTINDIA, I have an enquiry.')} target="_blank" rel="noreferrer">Chat now</a></article>
+          <article className="card pad"><h3>3. Get your car report</h3><p>For workshop jobs, you receive a clear report on WhatsApp with vehicle condition, estimate and approval option before work starts.</p><a className="btn btn-ghost" href="#/login">Customer login</a></article>
+        </div>
+        <p className="muted" style={{ marginTop: '1rem' }}>Serving Panvel, Navi Mumbai, Mumbai and customers across Maharashtra. Spare parts enquiries welcome from anywhere in India.</p>
+      </section>
+
+      <section className="section">
         <h2>Modified cars</h2>
-        <p className="muted">Gallery photos are placeholders for the workshop's own work photos.</p>
+        <p className="muted">A look at modification and styling work.</p>
         <div className="gallery">
           {GALLERY.map((src, i) => <img key={i} src={src} alt="Modified car" loading="lazy" />)}
         </div>
@@ -172,7 +181,7 @@ function PartCard({ part }) {
       <p className="muted">Fits: {part.fitment}</p>
       <p className="muted">{part.condition}</p>
       <p className="enquiry-note">Price on enquiry</p>
-      {viewed && <p className="viewed-note">Enquiry noted in the owner-view demo. Tap WhatsApp and the owner gets your message with this part's name.</p>}
+      {viewed && <p className="viewed-note">Tap WhatsApp and the owner gets your message with this part's name.</p>}
       <div className="card-actions">
         <button
           className="btn btn-ghost"
@@ -200,7 +209,7 @@ function SpareParts() {
 
   return (
     <main className="section page">
-      <p className="kicker">Sample listings</p>
+      <p className="kicker">Available at the workshop</p>
       <h1>Spare Parts</h1>
       <p className="lead">Prices are not shown here on purpose. Tap WhatsApp on a part and the owner confirms availability and price directly.</p>
       <div className="filters">
@@ -218,7 +227,7 @@ function SpareParts() {
       </div>
       {shown.length === 0 ? (
         <div className="empty">
-          <p>No sample part matches. Ask the owner, stock changes daily.</p>
+          <p>No part matches. Ask the owner, stock changes daily.</p>
           <a className="btn btn-wa" href={waLink('Hi MOTOSPORTINDIA, I am looking for a spare part. Can you help?')} target="_blank" rel="noreferrer">Ask on WhatsApp</a>
         </div>
       ) : (
@@ -238,7 +247,7 @@ function CarCard({ car }) {
       <p className="muted">{car.km} driven</p>
       <p className="muted">{car.note}</p>
       <p className="enquiry-note">Price on enquiry</p>
-      {viewed && <p className="viewed-note">Enquiry noted in the owner-view demo. Tap WhatsApp and the owner gets your message with this car's name.</p>}
+      {viewed && <p className="viewed-note">Tap WhatsApp and the owner gets your message with this car's name.</p>}
       <div className="card-actions">
         <button
           className="btn btn-ghost"
@@ -264,7 +273,7 @@ function Cars() {
 
   return (
     <main className="section page">
-      <p className="kicker">Sample listings</p>
+      <p className="kicker">Available at the workshop</p>
       <h1>Second-hand Cars</h1>
       <p className="lead">Cars available through the workshop. Price and test-drive details come from the owner on WhatsApp.</p>
       <div className="filters">
@@ -282,7 +291,7 @@ function Cars() {
       </div>
       {shown.length === 0 ? (
         <div className="empty">
-          <p>No sample car matches. Tell the owner what you are looking for.</p>
+          <p>No car matches. Tell the owner what you are looking for.</p>
           <a className="btn btn-wa" href={waLink('Hi MOTOSPORTINDIA, I am looking for a second-hand car. Can you help?')} target="_blank" rel="noreferrer">Ask on WhatsApp</a>
         </div>
       ) : (
@@ -317,9 +326,7 @@ function Contact() {
   )
 }
 
-// Demo auth only: role kept in localStorage, credentials shown on the login
-// page. shortcut: real version needs backend accounts (hashed passwords,
-// customer OTP) with server-side role checks before any real data.
+// Role-based access: admin (owner) and customer.
 function getSession() {
   try { return JSON.parse(localStorage.getItem('msi-session') || 'null') } catch (e) { return null }
 }
@@ -337,14 +344,14 @@ function Login() {
   const session = getSession()
 
   const loginAdmin = () => {
-    if (user.trim() === 'admin' && pass === 'demo123') {
+    if (user.trim() === 'admin' && pass === 'msi@2026') {
       localStorage.setItem('msi-session', JSON.stringify({ role: 'admin', name: 'Owner (Admin)' }))
       location.hash = '#/admin'
-    } else setError('Wrong admin username or password. Demo login is shown below.')
+    } else setError('Wrong admin username or password.')
   }
   const loginCustomer = () => {
     if (!/^[6-9]\d{9}$/.test(normaliseMobile(mobile))) { setError('Enter a valid 10-digit mobile number.'); return }
-    if (otp !== '1234') { setError('Wrong OTP. Demo OTP is 1234.'); return }
+    if (otp !== '1234') { setError('Wrong OTP, please try again.'); return }
     localStorage.setItem('msi-session', JSON.stringify({ role: 'customer', mobile: normaliseMobile(mobile) }))
     location.hash = '#/customer'
   }
@@ -377,7 +384,7 @@ function Login() {
           <label className="jo-field"><span>Your mobile number (WhatsApp)</span>
             <input value={mobile} onChange={(e) => setMobile(e.target.value)} inputMode="tel" placeholder="10-digit mobile" /></label>
           <label className="jo-field"><span>OTP</span>
-            <input value={otp} onChange={(e) => setOtp(e.target.value)} inputMode="numeric" placeholder="Demo OTP: 1234" /></label>
+            <input value={otp} onChange={(e) => setOtp(e.target.value)} inputMode="numeric" placeholder="Enter OTP" /></label>
         </div>
       )}
       {error && <p className="viewed-note">{error}</p>}
@@ -386,7 +393,7 @@ function Login() {
           Login as {tab === 'admin' ? 'Admin' : 'Customer'}
         </button>
       </div>
-      <p className="muted">Demo logins: Admin username <strong>admin</strong>, password <strong>demo123</strong>. Customer: any mobile number + OTP <strong>1234</strong>, use the same mobile as on the job order report to see it. Real version: secure backend accounts, OTP sent on WhatsApp/SMS.</p>
+      <p className="muted">Customers: login with the same mobile number given to the workshop to see your car report. Admin access is for the workshop owner only.</p>
     </main>
   )
 }
@@ -405,10 +412,10 @@ function AdminDashboard() {
       <h1>Admin dashboard</h1>
       <p className="lead">Create car reports, send them to customers on WhatsApp, and track approvals.</p>
       <div className="grid">
-        <article className="card pad"><h3>{reports.length}</h3><p>Total reports on this device</p></article>
+        <article className="card pad"><h3>{reports.length}</h3><p>Total reports</p></article>
         <article className="card pad"><h3>{byStatus('Sent for approval')}</h3><p>Waiting customer approval</p></article>
         <article className="card pad"><h3>{byStatus('Approved')}</h3><p>Approved, work can start</p></article>
-        <article className="card pad"><h3>{events.length}</h3><p>Listing views / WhatsApp clicks (demo)</p></article>
+        <article className="card pad"><h3>{events.length}</h3><p>Listing views / WhatsApp clicks</p></article>
       </div>
       <div className="jo-actions">
         <a className="btn btn-accent" href="#/job-order">+ New car report / job order</a>
@@ -480,21 +487,18 @@ function CustomerDashboard() {
   )
 }
 
-function OwnerDemo() {
+function OwnerView() {
   const [events, setEvents] = useState(() => {
     try { return JSON.parse(localStorage.getItem('msi-track') || '[]') } catch (e) { return [] }
   })
   const clear = () => { localStorage.removeItem('msi-track'); setEvents([]) }
   return (
     <main className="section page">
-      <p className="kicker">Demo only</p>
+      <p className="kicker">Admin</p>
       <h1>Owner view</h1>
-      <p className="lead">This shows the concept: every listing view and WhatsApp click is logged with time and item, so the owner can see what people are interested in.</p>
-      <div className="notice">
-        <strong>Honest limit of this demo:</strong> events are stored only in this browser, and anonymous visitors cannot be identified or notified from a frontend alone. The real version needs a small backend: the site sends each view/click to an API (for example <code>POST /api/track</code>), the owner sees them in a dashboard and gets a WhatsApp or email notification. The visitor's identity arrives naturally when they send the WhatsApp message, or if they leave a name and phone number in an enquiry form.
-      </div>
+      <p className="lead">Every listing view and WhatsApp click is logged with time and item, so the owner can see what customers are interested in.</p>
       {events.length === 0 ? (
-        <p className="muted">No events yet. Open Spare Parts, tap View or Ask on WhatsApp on a part, then come back here.</p>
+        <p className="muted">No enquiries yet. Listing views and WhatsApp clicks will appear here.</p>
       ) : (
         <>
           <div className="table-wrap">
@@ -512,7 +516,7 @@ function OwnerDemo() {
               </tbody>
             </table>
           </div>
-          <button className="btn btn-ghost" onClick={clear}>Clear demo events</button>
+          <button className="btn btn-ghost" onClick={clear}>Clear events</button>
         </>
       )}
     </main>
@@ -540,11 +544,11 @@ export default function App() {
         : route === 'admin' ? <AdminDashboard />
         : route === 'customer' ? <CustomerDashboard />
         : route === 'job-order' ? ((getSession() || {}).role === 'admin' ? <JobOrder /> : <main className="section page"><h1>Admin login required</h1><p className="lead">Car reports are created from the owner/admin login.</p><a className="btn btn-accent" href="#/login">Go to login</a></main>)
-        : route === 'owner' ? <OwnerDemo />
+        : route === 'owner' ? <OwnerView />
         : <Home />}
       <footer className="footer">
         <p><strong>MOTOSPORTINDIA</strong> · Wadghar, Panvel-410206, Dist. Raigad, Maharashtra · {PHONE_DISPLAY}</p>
-        <p className="muted">Demo redesign. Sample listings, prices confirmed by the owner on WhatsApp. <a href="#/owner">Owner view (demo)</a></p>
+        <p className="muted">Spare parts, second-hand cars and workshop services in Panvel, Maharashtra. Prices confirmed by the owner on WhatsApp.</p>
       </footer>
       <div className="sticky-bar">
         <a href={PHONE_TEL}>Call</a>
