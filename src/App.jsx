@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import JobOrder from './JobOrder.jsx'
+import { calcTotals, formatINR, normaliseMobile, conditionSummary } from './jobOrder.js'
 import { SERVICES, PARTS, CARS, GALLERY, PHONE_DISPLAY, PHONE_TEL, waLink } from './data.js'
 
 const PAGES = [
@@ -8,7 +9,7 @@ const PAGES = [
   { route: 'spare-parts', label: 'Spare Parts' },
   { route: 'second-hand-cars', label: 'Second-hand Cars' },
   { route: 'contact', label: 'Contact' },
-  { route: 'job-order', label: 'Job Order' },
+  { route: 'login', label: 'Login' },
 ]
 
 function useHashRoute() {
@@ -316,6 +317,169 @@ function Contact() {
   )
 }
 
+// Demo auth only: role kept in localStorage, credentials shown on the login
+// page. shortcut: real version needs backend accounts (hashed passwords,
+// customer OTP) with server-side role checks before any real data.
+function getSession() {
+  try { return JSON.parse(localStorage.getItem('msi-session') || 'null') } catch (e) { return null }
+}
+function loadReports() {
+  try { return JSON.parse(localStorage.getItem('msi-job-orders') || '[]') } catch (e) { return [] }
+}
+
+function Login() {
+  const [tab, setTab] = useState('admin')
+  const [user, setUser] = useState('')
+  const [pass, setPass] = useState('')
+  const [mobile, setMobile] = useState('')
+  const [otp, setOtp] = useState('')
+  const [error, setError] = useState('')
+  const session = getSession()
+
+  const loginAdmin = () => {
+    if (user.trim() === 'admin' && pass === 'demo123') {
+      localStorage.setItem('msi-session', JSON.stringify({ role: 'admin', name: 'Owner (Admin)' }))
+      location.hash = '#/admin'
+    } else setError('Wrong admin username or password. Demo login is shown below.')
+  }
+  const loginCustomer = () => {
+    if (!/^[6-9]\d{9}$/.test(normaliseMobile(mobile))) { setError('Enter a valid 10-digit mobile number.'); return }
+    if (otp !== '1234') { setError('Wrong OTP. Demo OTP is 1234.'); return }
+    localStorage.setItem('msi-session', JSON.stringify({ role: 'customer', mobile: normaliseMobile(mobile) }))
+    location.hash = '#/customer'
+  }
+  const logout = () => { localStorage.removeItem('msi-session'); location.reload() }
+
+  return (
+    <main className="section page">
+      <p className="kicker">MOTOSPORTINDIA</p>
+      <h1>Login</h1>
+      {session && (
+        <div className="notice">
+          Logged in as <strong>{session.role === 'admin' ? 'Owner (Admin)' : `Customer ${session.mobile}`}</strong>.{' '}
+          <a href={session.role === 'admin' ? '#/admin' : '#/customer'}>Open dashboard</a>{' '}
+          <button type="button" className="btn btn-ghost" onClick={logout}>Logout</button>
+        </div>
+      )}
+      <div className="chips" style={{ margin: '1rem 0' }}>
+        <button type="button" className={tab === 'admin' ? 'chip active' : 'chip'} onClick={() => setTab('admin')}>Owner / Admin</button>
+        <button type="button" className={tab === 'customer' ? 'chip active' : 'chip'} onClick={() => setTab('customer')}>Customer</button>
+      </div>
+      {tab === 'admin' ? (
+        <div className="jo-grid">
+          <label className="jo-field"><span>Admin username</span>
+            <input value={user} onChange={(e) => setUser(e.target.value)} autoComplete="username" /></label>
+          <label className="jo-field"><span>Password</span>
+            <input type="password" value={pass} onChange={(e) => setPass(e.target.value)} autoComplete="current-password" /></label>
+        </div>
+      ) : (
+        <div className="jo-grid">
+          <label className="jo-field"><span>Your mobile number (WhatsApp)</span>
+            <input value={mobile} onChange={(e) => setMobile(e.target.value)} inputMode="tel" placeholder="10-digit mobile" /></label>
+          <label className="jo-field"><span>OTP</span>
+            <input value={otp} onChange={(e) => setOtp(e.target.value)} inputMode="numeric" placeholder="Demo OTP: 1234" /></label>
+        </div>
+      )}
+      {error && <p className="viewed-note">{error}</p>}
+      <div className="jo-actions">
+        <button type="button" className="btn btn-accent" onClick={tab === 'admin' ? loginAdmin : loginCustomer}>
+          Login as {tab === 'admin' ? 'Admin' : 'Customer'}
+        </button>
+      </div>
+      <p className="muted">Demo logins: Admin username <strong>admin</strong>, password <strong>demo123</strong>. Customer: any mobile number + OTP <strong>1234</strong>, use the same mobile as on the job order report to see it. Real version: secure backend accounts, OTP sent on WhatsApp/SMS.</p>
+    </main>
+  )
+}
+
+function AdminDashboard() {
+  const session = getSession()
+  const reports = loadReports()
+  const events = (() => { try { return JSON.parse(localStorage.getItem('msi-track') || '[]') } catch (e) { return [] } })()
+  if (!session || session.role !== 'admin') {
+    return <main className="section page"><h1>Admin login required</h1><p className="lead">This page is for the owner only.</p><a className="btn btn-accent" href="#/login">Go to login</a></main>
+  }
+  const byStatus = (s) => reports.filter((r) => r.status === s).length
+  return (
+    <main className="section page">
+      <p className="kicker">Owner / Admin</p>
+      <h1>Admin dashboard</h1>
+      <p className="lead">Create car reports, send them to customers on WhatsApp, and track approvals.</p>
+      <div className="grid">
+        <article className="card pad"><h3>{reports.length}</h3><p>Total reports on this device</p></article>
+        <article className="card pad"><h3>{byStatus('Sent for approval')}</h3><p>Waiting customer approval</p></article>
+        <article className="card pad"><h3>{byStatus('Approved')}</h3><p>Approved, work can start</p></article>
+        <article className="card pad"><h3>{events.length}</h3><p>Listing views / WhatsApp clicks (demo)</p></article>
+      </div>
+      <div className="jo-actions">
+        <a className="btn btn-accent" href="#/job-order">+ New car report / job order</a>
+        <a className="btn btn-ghost" href="#/owner">Enquiries and views</a>
+        <a className="btn btn-ghost" href="#/spare-parts">Spare parts</a>
+        <a className="btn btn-ghost" href="#/second-hand-cars">Second-hand cars</a>
+      </div>
+      <h2 className="jo-h">Reports</h2>
+      {reports.length === 0 ? <p className="muted">No reports yet. Create the first car report, save or send it, and it will appear here and in the customer's login.</p> : (
+        <div className="table-wrap"><table>
+          <thead><tr><th>Number</th><th>Customer</th><th>Mobile</th><th>Vehicle</th><th>Total</th><th>Status</th></tr></thead>
+          <tbody>{reports.map((r) => (
+            <tr key={r.number}><td>{r.number}</td><td>{r.customerName}</td><td>{normaliseMobile(r.mobile)}</td>
+              <td>{r.vehicleModel} {r.regNo ? `(${r.regNo})` : ''}</td>
+              <td>{formatINR(calcTotals(r.items, r.discount, r.gstPct).grandTotal)}</td><td>{r.status}</td></tr>
+          ))}</tbody>
+        </table></div>
+      )}
+    </main>
+  )
+}
+
+function CustomerDashboard() {
+  const session = getSession()
+  const [reports, setReports] = useState(loadReports)
+  if (!session || session.role !== 'customer') {
+    return <main className="section page"><h1>Customer login required</h1><p className="lead">Login with your mobile number to see your car report.</p><a className="btn btn-accent" href="#/login">Go to login</a></main>
+  }
+  const mine = reports.filter((r) => normaliseMobile(r.mobile) === session.mobile)
+  const decide = (number, status) => {
+    const next = reports.map((r) => (r.number === number ? { ...r, status } : r))
+    setReports(next)
+    try { localStorage.setItem('msi-job-orders', JSON.stringify(next)) } catch (e) { /* ignore */ }
+  }
+  return (
+    <main className="section page">
+      <p className="kicker">Customer</p>
+      <h1>My car reports</h1>
+      <p className="lead">Reports for mobile {session.mobile}. Check the estimate and vehicle condition, then approve to start work.</p>
+      {mine.length === 0 ? (
+        <p className="muted">No report found for this number yet. If the workshop sent you a report, login with the same mobile number given to the workshop.</p>
+      ) : mine.map((r) => {
+        const totals = calcTotals(r.items, r.discount, r.gstPct)
+        return (
+          <article className="card pad" key={r.number} style={{ marginBottom: '1rem' }}>
+            <h3>{r.vehicleModel || 'Your car'} {r.regNo ? `(${r.regNo})` : ''}</h3>
+            <p>Report {r.number} · Status: <strong>{r.status}</strong>{r.delivery ? ` · Expected delivery: ${String(r.delivery).replace('T', ' ')}` : ''}</p>
+            {r.complaints && <p className="muted">{r.complaints}</p>}
+            <div className="table-wrap"><table>
+              <thead><tr><th>Work / part</th><th>Type</th><th>Qty</th><th>Amount</th></tr></thead>
+              <tbody>{(r.items || []).filter((i) => String(i.description || '').trim()).map((i, idx) => (
+                <tr key={idx}><td>{i.description}</td><td>{i.type}</td><td>{i.qty}</td><td>{formatINR((Number(i.qty) || 0) * (Number(i.rate) || 0))}</td></tr>
+              ))}</tbody>
+            </table></div>
+            <p className="jo-grand">Estimated total: {formatINR(totals.grandTotal)}</p>
+            <p className="muted">Vehicle condition at intake: {conditionSummary(r.condition)}</p>
+            {r.status === 'Sent for approval' && (
+              <div className="jo-actions">
+                <button type="button" className="btn btn-wa" onClick={() => decide(r.number, 'Approved')}>Approve work</button>
+                <button type="button" className="btn btn-ghost" onClick={() => decide(r.number, 'Rejected')}>Reject</button>
+                <a className="btn btn-ghost" href={waLink(`Hi MOTOSPORTINDIA, I have a question about my job order ${r.number}.`)} target="_blank" rel="noreferrer">Ask on WhatsApp</a>
+              </div>
+            )}
+            {r.status === 'Approved' && <p className="viewed-note">Approved. Work will start, the workshop will update you on WhatsApp.</p>}
+          </article>
+        )
+      })}
+    </main>
+  )
+}
+
 function OwnerDemo() {
   const [events, setEvents] = useState(() => {
     try { return JSON.parse(localStorage.getItem('msi-track') || '[]') } catch (e) { return [] }
@@ -372,7 +536,10 @@ export default function App() {
         : route === 'spare-parts' ? <SpareParts />
         : route === 'second-hand-cars' ? <Cars />
         : route === 'contact' ? <Contact />
-        : route === 'job-order' ? <JobOrder />
+        : route === 'login' ? <Login />
+        : route === 'admin' ? <AdminDashboard />
+        : route === 'customer' ? <CustomerDashboard />
+        : route === 'job-order' ? ((getSession() || {}).role === 'admin' ? <JobOrder /> : <main className="section page"><h1>Admin login required</h1><p className="lead">Car reports are created from the owner/admin login.</p><a className="btn btn-accent" href="#/login">Go to login</a></main>)
         : route === 'owner' ? <OwnerDemo />
         : <Home />}
       <footer className="footer">
